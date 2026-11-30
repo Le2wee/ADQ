@@ -286,7 +286,11 @@ input:disabled{background:var(--paper);color:var(--ink-soft);}
 .synth-reglage .aide{margin:0;flex:1 1 100%;}
 
 @media print{
-  @page{size:A4;margin:14mm 15mm;}
+  /* Marge de page à 0 : le navigateur n'a plus la place d'imprimer ses en-têtes
+     et pieds de page (URL, date, titre). La marge est reportée sur le document,
+     et « clone » la répète en haut et en bas de chaque page. */
+  @page{size:A4;margin:0;}
+  #doc{padding:14mm 23mm !important;box-decoration-break:clone;-webkit-box-decoration-break:clone;}
   /* html porte aussi le fond de l'application : sans ça, un compte-rendu
      court laisse le bas de la page rempli de vert-gris. */
   html,body{background:#fff;padding:0;}
@@ -3518,13 +3522,15 @@ function syntheseFoieVB(items, lignes){
 // (20 mm chien, 10 mm chat). Ces trois valeurs ne venaient d'aucun texte, elles
 // avaient été produites par Claude pour combler un trou. Conséquence assumée :
 // chez le chien, l'outil ne rend plus de verdict d'atrophie surrénalienne.
-// Chez le chat, la borne basse de 3,5 mm vient de Bébou, elle est conservée.
+// Retiré le 30/11/2026 (Bébou) : borne basse du chat (3,5 mm). Une surrénale fine
+// n'est plus jamais rendue comme anormale, chez aucune espèce : seuls comptent
+// l'adrénomégalie et, si les deux glandes sont vues, l'asymétrie.
 const REF_SURRENALE = {
   chien:{
     paliers:[ {jusqua:10, max:6.0}, {jusqua:30, max:7.4}, {jusqua:1e9, max:9.0} ]
   },
   chat:{
-    poleMin:3.5, poleMax:4.5    // au-delà de 4,5 : adrénomégalie
+    poleMax:4.5                 // au-delà de 4,5 : adrénomégalie
   }
 };
 
@@ -3542,9 +3548,8 @@ function surrenaleVide(){
 }
 // Borne haute du pôle caudal, selon l'espèce et le poids.
 function borneSurrenale(){
-  if(S.espece==='chat') return {max:REF_SURRENALE.chat.poleMax,
-    min:REF_SURRENALE.chat.poleMin,
-    lib:nb(REF_SURRENALE.chat.poleMin)+'–'+nb(REF_SURRENALE.chat.poleMax)+' mm'};
+  if(S.espece==='chat') return {max:REF_SURRENALE.chat.poleMax, min:null,
+    lib:'≤ '+nb(REF_SURRENALE.chat.poleMax)+' mm'};
   if(S.espece!=='chien' || S.poids==null) return null;
   const p=REF_SURRENALE.chien.paliers.find(x=>S.poids<=x.jusqua);
   // min absent volontairement : aucune borne basse sourcée chez le chien.
@@ -3555,8 +3560,7 @@ function surrenaleVerdict(cote){
   const s=S['sr'+cote], b=borneSurrenale();
   if(!b || s.pole==null) return null;
   if(s.pole>b.max) return {verdict:'haut', b:b};
-  // Verdict « fine » seulement là où une borne basse est sourcée — chez le chat.
-  if(b.min!=null && s.pole<b.min) return {verdict:'bas', b:b};
+  // Plus de verdict « fine » : aucune borne basse n'est retenue.
   return {verdict:'normal', b:b};
 }
 function surrenaleSaisie(cote){
